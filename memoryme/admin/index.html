@@ -64,6 +64,15 @@
     <div class="row"><span class="muted" id="who"></span><button class="secondary" id="logout">Sair</button></div>
   </section>
 
+  <section class="card" id="step-friends" hidden>
+    <h2 style="margin:0;font:700 20px 'Bricolage Grotesque',sans-serif">🎁 Códigos para amigos (Android)</h2>
+    <p style="margin:0">Link igual para todos: <strong>petbubble.app/amigos</strong></p>
+    <p style="margin:0" class="muted" id="friends-left">…</p>
+    <label>Carregar o ficheiro CSV da Google
+      <input id="friends-file" type="file" accept=".csv,text/csv,text/plain">
+    </label>
+  </section>
+
   <section class="card" id="step-stats" hidden>
     <div class="row">
       <h2 style="margin:0;font:700 20px 'Bricolage Grotesque',sans-serif">📊 Estatísticas</h2>
@@ -166,6 +175,7 @@
     $('step-examples').hidden = step !== 'step-grant';
     $('step-push').hidden = step !== 'step-grant';
     $('step-stats').hidden = step !== 'step-grant';
+    $('step-friends').hidden = step !== 'step-grant';
   }
 
   async function call(body, fn = 'admin-grant') {
@@ -176,6 +186,24 @@
     }
     return data;
   }
+
+  // Codes for petbubble.app/amigos: read from Google's file on this device, sent only to our server.
+  async function loadFriends(codes = []) {
+    try {
+      const r = await call({ codes }, 'admin-friends');
+      $('friends-left').textContent = r.total ? `Sobram ${r.left} de ${r.total} códigos.` : 'Ainda não há códigos. Carrega o ficheiro.';
+      return r;
+    } catch { $('friends-left').textContent = 'Não foi possível ver os códigos.'; return null; }
+  }
+  $('friends-file').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const codes = [...new Set((await file.text()).split(/[\s,;"']+/).filter((c) => /^[A-Z0-9]{10,40}$/.test(c)))];
+    e.target.value = '';
+    if (!codes.length) return say('Não encontrei códigos nesse ficheiro.', true);
+    const r = await loadFriends(codes);
+    if (r) say(`${r.added} códigos novos. Sobram ${r.left} de ${r.total}.`); else say('Não foi possível guardar os códigos.', true);
+  };
 
   async function enter(session) {
     try {
@@ -189,6 +217,7 @@
       loadExamples();
       loadBroadcasts();
       loadStats();
+      loadFriends();
     } catch { say('Não foi possível ligar ao servidor.', true); }
   }
 
